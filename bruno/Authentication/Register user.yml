@@ -1,0 +1,53 @@
+info:
+  name: Register user
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/api/registration/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "fullname": "Example Username",
+        "email": "{{email}}",
+        "password": "examplePassword",
+        "repeated_password": "examplePassword"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("email", `user${Date.now()}@example.com`);
+    - type: after-response
+      code: |-
+        test("Returns HTTP 201", function () {
+            expect(res.getStatus()).to.equal(201);
+        });
+        test("Response matches the registration contract", function () {
+            const account = res.getBody();
+            expect(account).to.have.all.keys("token", "fullname", "email", "user_id");
+            expect(account.token).to.be.a("string").and.not.be.empty;
+            expect(account.user_id).to.be.a("number");
+            expect(account.fullname).to.equal("Example Username");
+            expect(account.email).to.equal(bru.getVar("email"));
+        });
+        if (res.getStatus() === 201) {
+            bru.setVar("token", res.getBody().token);
+            bru.setVar("user_id", res.getBody().user_id);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
