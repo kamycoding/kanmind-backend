@@ -1,0 +1,41 @@
+info:
+  name: List boards
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/api/boards/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: Token {{token}}
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test("Returns HTTP 200", function () {
+            expect(res.getStatus()).to.equal(200);
+        });
+        test("Every board matches the list contract", function () {
+            const boards = res.getBody();
+            expect(boards).to.be.an("array");
+            boards.forEach(function (board) {
+                expect(board).to.have.all.keys(
+                    "id", "title", "member_count", "ticket_count",
+                    "tasks_to_do_count", "tasks_high_prio_count", "owner_id"
+                );
+                expect(board.id).to.be.a("number");
+                expect(board.title).to.be.a("string");
+            });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

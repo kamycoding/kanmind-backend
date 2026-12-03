@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     # Local apps
     "auth_app",
+    "boards_app",
 ]
 
 MIDDLEWARE = [

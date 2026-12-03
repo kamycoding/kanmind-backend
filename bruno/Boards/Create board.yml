@@ -1,0 +1,55 @@
+info:
+  name: Create board
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/api/boards/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Token {{token}}
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Project Board",
+        "members": [{{user_id}}]
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test("Returns HTTP 201", function () {
+            expect(res.getStatus()).to.equal(201);
+        });
+        test("Response matches the board contract", function () {
+            const board = res.getBody();
+            expect(board).to.have.all.keys(
+                "id", "title", "member_count", "ticket_count",
+                "tasks_to_do_count", "tasks_high_prio_count", "owner_id"
+            );
+            expect(board.id).to.be.a("number");
+            expect(board.title).to.equal("Project Board");
+            expect(board.member_count).to.equal(1);
+            expect(board.ticket_count).to.equal(0);
+            expect(board.tasks_to_do_count).to.equal(0);
+            expect(board.tasks_high_prio_count).to.equal(0);
+            expect(board.owner_id).to.equal(bru.getVar("user_id"));
+        });
+        if (res.getStatus() === 201) {
+            bru.setVar("board_id", res.getBody().id);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
