@@ -24,6 +24,14 @@ def auth_payload(user, token):
     }
 
 
+class UserSerializer(serializers.ModelSerializer):
+    """Expose the public fields of a user."""
+
+    class Meta:
+        model = User
+        fields = ("id", "email", "fullname")
+
+
 class RegistrationSerializer(serializers.ModelSerializer):
     """Validate registration data and create a user with an auth token."""
 

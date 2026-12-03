@@ -3,6 +3,8 @@
 from django.db import transaction
 from rest_framework import serializers
 
+from auth_app.api.serializers import UserSerializer
+
 from ..models import Board
 
 
@@ -44,3 +46,35 @@ class BoardSerializer(serializers.ModelSerializer):
         board.members.set(members)
         board.member_count = board.members.count()
         return board
+
+
+class BoardDetailSerializer(serializers.ModelSerializer):
+    """Expose a board with its members and tasks."""
+
+    members = UserSerializer(many=True, read_only=True)
+    tasks = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Board
+        fields = ("id", "title", "owner_id", "members", "tasks")
+
+    def get_tasks(self, board):
+        """Return no tasks until Task exists; replace with real data."""
+        return []
+
+
+class BoardUpdateSerializer(serializers.ModelSerializer):
+    """Update a board's title and membership, never its owner."""
+
+    owner_data = UserSerializer(source="owner", read_only=True)
+    members_data = UserSerializer(source="members", many=True, read_only=True)
+
+    class Meta:
+        model = Board
+        fields = ("id", "title", "members", "owner_data", "members_data")
+        extra_kwargs = {"members": {"write_only": True}}
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        """Save the title and replace the members in one transaction."""
+        return super().update(instance, validated_data)

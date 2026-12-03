@@ -1,0 +1,32 @@
+info:
+  name: Delete board
+  type: http
+  seq: 6
+
+http:
+  method: DELETE
+  url: "{{base_url}}/api/boards/{{board_id}}/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: Token {{token}}
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test("Returns HTTP 204", function () {
+            expect(res.getStatus()).to.equal(204);
+        });
+        test("Response has no body", function () {
+            expect(res.getBody()).to.be.oneOf([undefined, null, ""]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
