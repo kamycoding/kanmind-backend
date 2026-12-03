@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
@@ -11,18 +11,31 @@ from rest_framework.authtoken.models import Token
 
 User = get_user_model()
 DUPLICATE_EMAIL_MESSAGE = "A user with this email already exists."
+INVALID_CREDENTIALS_MESSAGE = "Invalid email or password."
+
+
+def auth_payload(user, token):
+    """Return the response body shared by registration and login."""
+    return {
+        "token": token.key,
+        "fullname": user.fullname,
+        "email": user.email,
+        "user_id": user.pk,
+    }
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
     """Validate registration data and create a user with an auth token."""
 
-    repeated_password = serializers.CharField(write_only=True)
+    repeated_password = serializers.CharField(
+        write_only=True, trim_whitespace=False
+    )
 
     class Meta:
         model = User
         fields = ("fullname", "email", "password", "repeated_password")
         extra_kwargs: ClassVar[dict[str, dict]] = {
-            "password": {"write_only": True},
+            "password": {"write_only": True, "trim_whitespace": False},
             "email": {"validators": []},
         }
 
@@ -66,9 +79,28 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         """Return the registration response payload."""
-        return {
-            "token": instance.auth_token.key,
-            "fullname": instance.fullname,
-            "email": instance.email,
-            "user_id": instance.pk,
-        }
+        return auth_payload(instance, instance.auth_token)
+
+
+class LoginSerializer(serializers.Serializer):
+    """Authenticate an email and password and return the user's token."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField(trim_whitespace=False)
+
+    def validate_email(self, value):
+        """Lowercase the email, which the field has already stripped."""
+        return value.lower()
+
+    def validate(self, attrs):
+        """Authenticate the credentials, rejecting inactive users."""
+        user = authenticate(self.context.get("request"), **attrs)
+        if user is None:
+            raise serializers.ValidationError(INVALID_CREDENTIALS_MESSAGE)
+        return {"user": user}
+
+    def to_representation(self, instance):
+        """Return the login response payload, reusing an existing token."""
+        user = instance["user"]
+        token, _ = Token.objects.get_or_create(user=user)
+        return auth_payload(user, token)
