@@ -1,0 +1,19 @@
+"""URL routes for the tasks_app API."""
+
+from django.urls import path
+
+from .views import TaskCreateView, TaskListView
+
+urlpatterns = [
+    path("tasks/", TaskCreateView.as_view(), name="tasks"),
+    path(
+        "tasks/assigned-to-me/",
+        TaskListView.as_view(user_field="assignee"),
+        name="tasks-assigned",
+    ),
+    path(
+        "tasks/reviewing/",
+        TaskListView.as_view(user_field="reviewer"),
+        name="tasks-reviewing",
+    ),
+]

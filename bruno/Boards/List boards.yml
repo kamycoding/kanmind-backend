@@ -15,6 +15,15 @@ http:
 
 runtime:
   scripts:
+    - type: before-request
+      code: |-
+        [["token", "Register user"]].forEach(function (pair) {
+            if (!bru.getVar(pair[0])) {
+                throw new Error(
+                    `Missing runtime variable "${pair[0]}". Run "${pair[1]}" first.`
+                );
+            }
+        });
     - type: after-response
       code: |-
         test("Returns HTTP 200", function () {

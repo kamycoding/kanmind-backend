@@ -189,7 +189,7 @@ class RegistrationApiTests(APITestCase):
         response = self.post(email=" Example@Mail.DE ")
         self.assertEqual(response.json()["email"], "example@mail.de")
 
-    def test_registration_ignores_invalid_credentials(self):
+    def test_registration_ignores_invalid_credentials_header(self):
         self.client.credentials(HTTP_AUTHORIZATION="Token invalid")
         self.assertEqual(self.post().status_code, 201)
 

@@ -1,9 +1,12 @@
 """Tests for the Board model and the boards API."""
 
 from django.contrib.auth import get_user_model
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
+
+from tasks_app.models import Task
 
 from .models import Board
 
@@ -13,7 +16,7 @@ BOARD_FIELDS = {"id", "title", "member_count", "owner_id", *TASK_COUNTERS}
 
 
 class BoardTestCase(APITestCase):
-    """Create three users and authenticate the first one."""
+    """Create three users, authenticate the first, build boards and tasks."""
 
     @classmethod
     def setUpTestData(cls):
@@ -35,6 +38,16 @@ class BoardTestCase(APITestCase):
         board = Board.objects.create(title=title, owner=owner)
         board.members.set(members)
         return board
+
+    def make_task(self, board, **fields):
+        """Create a task on the board, overriding the default fields."""
+        defaults = {
+            "title": "Task",
+            "status": Task.Status.TO_DO,
+            "priority": Task.Priority.LOW,
+            "due_date": "2026-12-07",
+        }
+        return Task.objects.create(board=board, **{**defaults, **fields})
 
 
 class BoardApiTests(BoardTestCase):
@@ -97,6 +110,20 @@ class BoardApiTests(BoardTestCase):
         )
         self.assertEqual(set(response.json()[0]), BOARD_FIELDS)
 
+    def test_list_counters_ignore_member_and_task_multiplication(self):
+        board = self.make_board(self.user, [self.other, self.third])
+        self.make_task(board, priority="high")
+        self.make_task(board, priority="high", status="done")
+        self.make_task(board, status="review")
+        self.make_task(board)
+        self.make_board(self.user, [self.other])
+        counts = [
+            (b["member_count"], b["ticket_count"], b["tasks_to_do_count"],
+             b["tasks_high_prio_count"])
+            for b in self.client.get(self.url).json()
+        ]
+        self.assertEqual(counts, [(2, 4, 2, 2), (1, 0, 0, 0)])
+
     def test_list_query_count_is_constant(self):
         self.make_board(self.user, [self.other])
         with self.assertNumQueries(2):
@@ -117,6 +144,26 @@ class BoardApiTests(BoardTestCase):
         for method in (self.client.get, self.client.post):
             with self.subTest(method=method.__name__):
                 self.assertEqual(method(self.url).status_code, 401)
+
+    def test_invalid_token_is_rejected(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Token invalid")
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+
+
+def nested_task(task_id, **overrides):
+    """Return the nested task contract of a default task."""
+    return {
+        "id": task_id,
+        "title": "Task",
+        "description": "",
+        "status": "to-do",
+        "priority": "low",
+        "assignee": None,
+        "reviewer": None,
+        "due_date": "2026-12-07",
+        "comments_count": 0,
+        **overrides,
+    }
 
 
 def public(user):
@@ -140,6 +187,8 @@ class BoardDetailApiTests(BoardTestCase):
                 self.assertEqual(self.client.get(self.url).status_code, 200)
 
     def test_retrieve_returns_contract_response(self):
+        task = self.make_task(self.board, assignee=self.other)
+        expected_task = nested_task(task.pk, assignee=public(self.other))
         self.assertEqual(
             self.client.get(self.url).json(),
             {
@@ -147,13 +196,23 @@ class BoardDetailApiTests(BoardTestCase):
                 "title": "Project",
                 "owner_id": self.user.pk,
                 "members": [public(self.other)],
-                "tasks": [],
+                "tasks": [expected_task],
             },
         )
 
+    def test_retrieve_excludes_tasks_of_other_boards(self):
+        own = self.make_task(self.board)
+        other_board = self.make_board(self.user, [self.other], "Other")
+        self.make_task(other_board, title="Elsewhere")
+        tasks = self.client.get(self.url).json()["tasks"]
+        self.assertEqual([task["id"] for task in tasks], [own.pk])
+
     def test_retrieve_query_count_is_constant(self):
         self.board.members.add(self.third)
-        with self.assertNumQueries(3):
+        roles = {"assignee": self.other, "reviewer": self.third}
+        for _ in range(3):
+            self.make_task(self.board, **roles)
+        with self.assertNumQueries(4):
             self.client.get(self.url)
 
     def test_outsider_is_denied(self):
@@ -218,13 +277,47 @@ class BoardDetailApiTests(BoardTestCase):
         self.assertEqual(self.board.title, "Project")
         self.assertEqual(list(self.board.members.all()), [self.other])
 
-    def test_only_owner_can_delete(self):
+    def test_only_owner_can_delete_and_tasks_are_cascaded(self):
+        self.make_task(self.board)
         self.authenticate(self.other)
         self.assertEqual(self.client.delete(self.url).status_code, 403)
         self.assertTrue(Board.objects.exists())
         self.authenticate(self.user)
         self.assertEqual(self.client.delete(self.url).status_code, 204)
         self.assertFalse(Board.objects.exists())
+        self.assertFalse(Task.objects.exists())
 
     def test_put_is_not_allowed(self):
         self.assertEqual(self.client.put(self.url, {}).status_code, 405)
+
+
+class BoardAdminTests(TestCase):
+    """Verify the Board admin pages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin_user = User.objects.create_superuser(
+            "root@example.com", "pw", fullname="Root"
+        )
+        cls.board = Board.objects.create(title="Board", owner=cls.admin_user)
+
+    def setUp(self):
+        self.client.force_login(self.admin_user)
+
+    def test_changelist_and_change_pages_load(self):
+        url = reverse("admin:boards_app_board_changelist")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        url = reverse("admin:boards_app_board_change", args=[self.board.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_add_form_creates_board_with_members(self):
+        data = {
+            "title": "Added in admin",
+            "owner": self.admin_user.pk,
+            "members": [self.admin_user.pk],
+        }
+        url = reverse("admin:boards_app_board_add")
+        response = self.client.post(url, data)
+        board = Board.objects.get(title="Added in admin")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(board.members.all()), [self.admin_user])

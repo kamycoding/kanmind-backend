@@ -4,6 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from auth_app.api.serializers import UserSerializer
+from tasks_app.api.serializers import NestedTaskSerializer
 
 from ..models import Board
 
@@ -12,13 +13,9 @@ class BoardSerializer(serializers.ModelSerializer):
     """Validate board input and expose the board summary."""
 
     member_count = serializers.IntegerField(read_only=True)
-    ticket_count = serializers.SerializerMethodField(method_name="get_zero")
-    tasks_to_do_count = serializers.SerializerMethodField(
-        method_name="get_zero"
-    )
-    tasks_high_prio_count = serializers.SerializerMethodField(
-        method_name="get_zero"
-    )
+    ticket_count = serializers.IntegerField(read_only=True)
+    tasks_to_do_count = serializers.IntegerField(read_only=True)
+    tasks_high_prio_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Board
@@ -34,33 +31,24 @@ class BoardSerializer(serializers.ModelSerializer):
         )
         extra_kwargs = {"members": {"write_only": True}}
 
-    def get_zero(self, board):
-        """Return 0 until Task exists; replace with real annotations."""
-        return 0
-
     @transaction.atomic
     def create(self, validated_data):
         """Create the board and its members in one transaction."""
         members = validated_data.pop("members", [])
         board = Board.objects.create(**validated_data)
         board.members.set(members)
-        board.member_count = board.members.count()
-        return board
+        return Board.objects.with_counts().get(pk=board.pk)
 
 
 class BoardDetailSerializer(serializers.ModelSerializer):
     """Expose a board with its members and tasks."""
 
     members = UserSerializer(many=True, read_only=True)
-    tasks = serializers.SerializerMethodField()
+    tasks = NestedTaskSerializer(many=True, read_only=True)
 
     class Meta:
         model = Board
         fields = ("id", "title", "owner_id", "members", "tasks")
-
-    def get_tasks(self, board):
-        """Return no tasks until Task exists; replace with real data."""
-        return []
 
 
 class BoardUpdateSerializer(serializers.ModelSerializer):

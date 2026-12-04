@@ -1,7 +1,7 @@
 info:
   name: Delete board
   type: http
-  seq: 6
+  seq: 1
 
 http:
   method: DELETE
@@ -15,10 +15,19 @@ http:
 
 runtime:
   scripts:
+    - type: before-request
+      code: |-
+        [["token", "Register user"], ["board_id", "Create board"]].forEach(function (pair) {
+            if (!bru.getVar(pair[0])) {
+                throw new Error(
+                    `Missing runtime variable "${pair[0]}". Run "${pair[1]}" first.`
+                );
+            }
+        });
     - type: after-response
       code: |-
         test("Returns HTTP 204", function () {
-            expect(res.getStatus()).to.equal(204);
+            expect(res.getStatus(), "A 404 means board_id is stale (board already deleted): re-run \"Create board\".").to.equal(204);
         });
         test("Response has no body", function () {
             expect(res.getBody()).to.be.oneOf([undefined, null, ""]);

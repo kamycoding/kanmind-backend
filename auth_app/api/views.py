@@ -4,7 +4,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from rest_framework import generics, serializers
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from .serializers import (
@@ -31,7 +32,7 @@ class LoginView(generics.GenericAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """Validate the credentials and return the token payload."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -41,13 +42,16 @@ class LoginView(generics.GenericAPIView):
 class EmailCheckView(generics.RetrieveAPIView):
     """Return the user registered with the email in the query string."""
 
+    request: Request
+    queryset = User.objects.all()
     serializer_class = UserSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_object(self):
         """Find the user by email, ignoring case and outer whitespace."""
         email = self.request.query_params.get("email", "").strip()
         try:
             validate_email(email)
-        except DjangoValidationError:
-            raise serializers.ValidationError({"email": "Invalid email."})
-        return generics.get_object_or_404(User, email__iexact=email)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"email": "Invalid email."}) from exc
+        return generics.get_object_or_404(self.get_queryset(), email__iexact=email)
