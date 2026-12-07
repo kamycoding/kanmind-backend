@@ -73,10 +73,11 @@ class TaskSerializer(serializers.ModelSerializer):
         return board
 
     def validate(self, attrs):
-        """Require the assignee and reviewer to be members of the board."""
-        members = attrs["board"].members.all()
+        """Require the effective assignee and reviewer to be board members."""
+        board = attrs.get("board") or self.instance.board
+        members = board.members.all()
         for role in ("assignee", "reviewer"):
-            user = attrs.get(role)
+            user = attrs.get(role, getattr(self.instance, role, None))
             if user is not None and user not in members:
                 raise serializers.ValidationError(
                     {f"{role}_id": "User is not a member of the board."}
@@ -89,3 +90,14 @@ class NestedTaskSerializer(TaskSerializer):
 
     class Meta(TaskSerializer.Meta):
         fields = tuple(f for f in TaskSerializer.Meta.fields if f != "board")
+
+
+class TaskUpdateSerializer(TaskSerializer):
+    """Update a task's fields while keeping it on its board."""
+
+    class Meta(TaskSerializer.Meta):
+        fields = tuple(
+            f
+            for f in TaskSerializer.Meta.fields
+            if f not in ("board", "comments_count")
+        )

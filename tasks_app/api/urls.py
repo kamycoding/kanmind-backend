@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views import TaskCreateView, TaskListView
+from .views import TaskCreateView, TaskDetailView, TaskListView
 
 urlpatterns = [
     path("tasks/", TaskCreateView.as_view(), name="tasks"),
@@ -16,4 +16,5 @@ urlpatterns = [
         TaskListView.as_view(user_field="reviewer"),
         name="tasks-reviewing",
     ),
+    path("tasks/<int:pk>/", TaskDetailView.as_view(), name="task-detail"),
 ]

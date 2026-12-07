@@ -1,0 +1,67 @@
+info:
+  name: Update task
+  type: http
+  seq: 4
+
+http:
+  method: PATCH
+  url: "{{base_url}}/api/tasks/{{task_id}}/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Token {{token}}
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Review API",
+        "status": "review",
+        "priority": "medium"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        [["token", "Register user"], ["user_id", "Register user"], ["task_id", "Create task"]].forEach(function (pair) {
+            if (!bru.getVar(pair[0])) {
+                throw new Error(
+                    `Missing runtime variable "${pair[0]}". Run "${pair[1]}" first.`
+                );
+            }
+        });
+    - type: after-response
+      code: |-
+        test("Returns HTTP 200", function () {
+            expect(res.getStatus(), "A 404 means task_id is stale (task already deleted): re-run \"Create task\".").to.equal(200);
+        });
+        test("Response matches the task update contract", function () {
+            const task = res.getBody();
+            expect(task).to.have.all.keys(
+                "id", "title", "description", "status", "priority",
+                "assignee", "reviewer", "due_date"
+            );
+            expect(task.id).to.equal(bru.getVar("task_id"));
+            expect(task.title).to.equal("Review API");
+            expect(task.status).to.equal("review");
+            expect(task.priority).to.equal("medium");
+        });
+        test("Omitted fields are preserved", function () {
+            const task = res.getBody();
+            expect(task.description).to.equal("Implement the task endpoints");
+            expect(task.due_date).to.equal("2026-12-07");
+            ["assignee", "reviewer"].forEach(function (role) {
+                expect(task[role].id).to.equal(bru.getVar("user_id"));
+            });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

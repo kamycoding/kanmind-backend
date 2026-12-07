@@ -89,7 +89,7 @@ The collection is in [bruno/](bruno/). With the server running:
 2. Select the `Development` environment (`base_url` is `http://127.0.0.1:8000`).
 3. Run the folders in this order: `Authentication`, `Boards`, `Tasks`, `Cleanup`.
 
-Requests depend on each other: `Register user` creates a new account on every run and stores `email`, `token` and `user_id`; `Create board` stores `board_id`; `Create task` stores `task_id`. A request that is run before the one it depends on fails with a message naming the missing request. `Cleanup` deletes the board created during the run, so run it last.
+Requests depend on each other: `Register user` creates a new account on every run and stores `email`, `token` and `user_id`; `Create board` stores `board_id`; `Create task` stores `task_id`. A request that is run before the one it depends on fails with a message naming the missing request. `Cleanup` first deletes the task and then the board created during the run, so run it last.
 
 ## Automated Tests
 
@@ -115,11 +115,10 @@ Work in progress. Implemented:
 
 - Registration, login and email lookup
 - Boards: list, create, retrieve, update, delete
-- Tasks: create, list assigned to me, list reviewing
+- Tasks: create, list assigned to me, list reviewing, update, delete
 
 Not implemented yet:
 
-- Task update (`PATCH`) and delete endpoints
 - Comment endpoints (tasks only report `comments_count`)
 - CORS configuration (`django-cors-headers` is installed but not yet enabled), so browser-based frontend integration is untested
 - Production deployment settings (`ALLOWED_HOSTS` is empty)

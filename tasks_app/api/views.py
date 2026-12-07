@@ -4,7 +4,8 @@ from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
 from ..models import Task
-from .serializers import TaskSerializer
+from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner
+from .serializers import TaskSerializer, TaskUpdateSerializer
 
 
 class TaskCreateView(generics.CreateAPIView):
@@ -30,3 +31,20 @@ class TaskListView(generics.ListAPIView):
         return Task.objects.filter(
             **{self.user_field: self.request.user}
         ).select_related("assignee", "reviewer")
+
+
+class TaskDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
+    """Partially update or delete a single task."""
+
+    queryset = Task.objects.select_related("board", "assignee", "reviewer")
+    serializer_class = TaskUpdateSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ("patch", "delete", "options")
+
+    def get_permissions(self):
+        """Restrict deletion to creator or owner, updates to members."""
+        is_delete = self.request.method == "DELETE"
+        task_permission = (
+            IsTaskCreatorOrBoardOwner if is_delete else IsTaskBoardMember
+        )
+        return [*super().get_permissions(), task_permission()]
