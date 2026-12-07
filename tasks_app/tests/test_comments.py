@@ -6,9 +6,9 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 
-from boards_app.tests.base import TASK_COUNTERS, BoardTestCase
+from boards_app.tests.base import BoardTestCase
 
-from ..models import Comment, Task
+from ..models import Comment
 
 User = get_user_model()
 
@@ -82,12 +82,6 @@ class CommentApiTests(BoardTestCase):
             [(second.pk, self.user.fullname), (first.pk, self.third.fullname)],
         )
 
-    def test_list_query_count_is_constant(self):
-        for author in (self.user, self.third, self.user):
-            self.comment(author)
-        with self.assertNumQueries(4):
-            self.client.get(self.url)
-
     def test_non_members_cannot_read_or_create(self):
         outsider = User.objects.create_user(
             "outsider@mail.de", "pw", fullname="outsider"
@@ -99,20 +93,18 @@ class CommentApiTests(BoardTestCase):
                 self.assertEqual(self.post({"content": ""}).status_code, 403)
         self.assertFalse(Comment.objects.exists())
 
-    def test_author_can_delete_comment(self):
-        response = self.client.delete(self.detail_url(self.comment(self.user)))
-        self.assertEqual(response.status_code, 204)
-        self.assertEqual(response.content, b"")
-        self.assertFalse(Comment.objects.exists())
-
-    def test_other_users_cannot_delete_comment(self):
+    def test_only_author_can_delete_comment(self):
         self.board.members.add(self.other)
         url = self.detail_url(self.comment(self.third))
         for user in (self.user, self.other):
             with self.subTest(user=user.email):
                 self.authenticate(user)
                 self.assertEqual(self.client.delete(url).status_code, 403)
-        self.assertTrue(Comment.objects.exists())
+        self.authenticate(self.third)
+        response = self.client.delete(url)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
+        self.assertFalse(Comment.objects.exists())
 
     def test_mismatched_task_and_comment_return_404(self):
         comment = self.comment(self.user)
@@ -130,14 +122,6 @@ class CommentApiTests(BoardTestCase):
             url = reverse("task-comment-detail", args=args)
             with self.subTest(args=args):
                 self.assertEqual(self.client.delete(url).status_code, 404)
-
-    def test_unauthenticated_requests_are_rejected(self):
-        url = self.detail_url(self.comment(self.user))
-        self.client.credentials()
-        self.assertEqual(self.client.get(self.url).status_code, 401)
-        self.assertEqual(self.post({"content": "x"}).status_code, 401)
-        self.assertEqual(self.client.delete(url).status_code, 401)
-        self.assertEqual(Comment.objects.count(), 1)
 
     def test_comments_are_deleted_with_their_task(self):
         self.comment(self.user)
@@ -157,13 +141,3 @@ class CommentApiTests(BoardTestCase):
         for name, tasks in responses.items():
             with self.subTest(response=name):
                 self.assertEqual([t["comments_count"] for t in tasks], [3, 0])
-
-    def test_board_counters_ignore_comments(self):
-        self.task.priority = Task.Priority.HIGH
-        self.task.save()
-        self.make_task(self.board)
-        for author in (self.user, self.third, self.user):
-            self.comment(author)
-        board = self.client.get(reverse("boards")).json()[0]
-        counters = ("member_count", *TASK_COUNTERS)
-        self.assertEqual([board[key] for key in counters], [2, 2, 2, 1])

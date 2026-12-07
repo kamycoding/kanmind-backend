@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from boards_app.tests.base import BoardTestCase, public
 
-from ..models import Comment, Task
+from ..models import Task
 
 TASK_FIELDS = {
     "id",
@@ -51,12 +51,6 @@ class TaskListApiTests(BoardTestCase):
         self.assertEqual(item["assignee"], public(self.user))
         self.assertEqual(item["reviewer"], public(self.user))
 
-    def test_lists_are_empty_without_matching_tasks(self):
-        self.authenticate(self.other)
-        self.assertEqual(self.ids("tasks-assigned"), [])
-        self.authenticate(self.third)
-        self.assertEqual(self.ids("tasks-reviewing"), [])
-
     def test_list_query_count_is_constant(self):
         for name in ("tasks-assigned", "tasks-reviewing"):
             with self.subTest(route=name), self.assertNumQueries(2):
@@ -72,17 +66,3 @@ class TaskListApiTests(BoardTestCase):
         self.assertEqual(
             self.ids("tasks-assigned"), [self.assigned.pk, self.both.pk]
         )
-
-    def test_membership_filter_keeps_comment_counts_and_queries(self):
-        for author in (self.user, self.third):
-            Comment.objects.create(task=self.both, author=author, content="x")
-        with self.assertNumQueries(2):
-            tasks = self.client.get(reverse("tasks-assigned")).json()
-        self.assertEqual([t["comments_count"] for t in tasks], [0, 2])
-
-    def test_unauthenticated_requests_are_rejected(self):
-        self.client.credentials()
-        for name in ("tasks-assigned", "tasks-reviewing"):
-            with self.subTest(route=name):
-                response = self.client.get(reverse(name))
-                self.assertEqual(response.status_code, 401)

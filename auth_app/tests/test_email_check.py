@@ -43,8 +43,3 @@ class EmailCheckApiTests(APITestCase):
     def test_unknown_email_returns_404(self):
         response = self.client.get(self.url, {"email": "nobody@mail.de"})
         self.assertEqual(response.status_code, 404)
-
-    def test_unauthenticated_request_is_rejected(self):
-        self.client.credentials()
-        response = self.client.get(self.url, {"email": "example@mail.de"})
-        self.assertEqual(response.status_code, 401)

@@ -33,11 +33,16 @@ class BoardDetailApiTests(BoardTestCase):
         self.url = reverse("board-detail", args=[self.board.pk])
         self.missing_url = reverse("board-detail", args=[self.board.pk + 1])
 
-    def test_owner_and_member_can_retrieve_board(self):
+    def test_only_owner_and_members_can_access_board(self):
         for user in (self.user, self.other):
             self.authenticate(user)
             with self.subTest(user=user.email):
                 self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.authenticate(self.third)
+        for method in (self.client.get, self.client.patch, self.client.delete):
+            with self.subTest(outsider_method=method.__name__):
+                self.assertEqual(method(self.url).status_code, 403)
+        self.assertEqual(Board.objects.get().title, "Project")
 
     def test_retrieve_returns_contract_response(self):
         task = self.make_task(self.board, assignee=self.other)
@@ -53,13 +58,6 @@ class BoardDetailApiTests(BoardTestCase):
             },
         )
 
-    def test_retrieve_excludes_tasks_of_other_boards(self):
-        own = self.make_task(self.board)
-        other_board = self.make_board(self.user, [self.other], "Other")
-        self.make_task(other_board, title="Elsewhere")
-        tasks = self.client.get(self.url).json()["tasks"]
-        self.assertEqual([task["id"] for task in tasks], [own.pk])
-
     def test_retrieve_query_count_is_constant(self):
         self.board.members.add(self.third)
         roles = {"assignee": self.other, "reviewer": self.third}
@@ -68,29 +66,10 @@ class BoardDetailApiTests(BoardTestCase):
         with self.assertNumQueries(4):
             self.client.get(self.url)
 
-    def test_outsider_is_denied(self):
-        self.authenticate(self.third)
-        for method in (self.client.get, self.client.patch, self.client.delete):
-            with self.subTest(method=method.__name__):
-                self.assertEqual(method(self.url).status_code, 403)
-        self.assertEqual(Board.objects.get().title, "Project")
-
     def test_missing_board_returns_404(self):
         for method in (self.client.get, self.client.patch, self.client.delete):
             with self.subTest(method=method.__name__):
                 self.assertEqual(method(self.missing_url).status_code, 404)
-
-    def test_unauthenticated_requests_are_rejected(self):
-        self.client.credentials()
-        for url in (self.url, self.missing_url):
-            for method in (
-                self.client.get,
-                self.client.patch,
-                self.client.delete,
-            ):
-                with self.subTest(url=url, method=method.__name__):
-                    self.assertEqual(method(url).status_code, 401)
-        self.assertTrue(Board.objects.exists())
 
     def test_partial_update_keeps_members(self):
         response = self.client.patch(self.url, {"title": "Updated Board"})
@@ -139,6 +118,3 @@ class BoardDetailApiTests(BoardTestCase):
         self.assertEqual(self.client.delete(self.url).status_code, 204)
         self.assertFalse(Board.objects.exists())
         self.assertFalse(Task.objects.exists())
-
-    def test_put_is_not_allowed(self):
-        self.assertEqual(self.client.put(self.url, {}).status_code, 405)

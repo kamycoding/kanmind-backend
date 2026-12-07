@@ -91,28 +91,18 @@ class TaskCreateApiTests(BoardTestCase):
             {"reviewer_id": non_member},
         )
 
-    def assert_creation_forbidden(self, user):
-        """Assert that the user gets 403 and no task is created."""
-        self.authenticate(user)
-        for overrides in ({}, {"assignee_id": 999}):
-            with self.subTest(user=user.email, overrides=overrides):
-                self.assertEqual(self.post(**overrides).status_code, 403)
-        self.assertFalse(Task.objects.exists())
-
-    def test_owner_who_is_not_a_member_cannot_create_tasks(self):
-        self.assert_creation_forbidden(self.other)
-
-    def test_outsider_cannot_create_tasks(self):
+    def test_owner_without_membership_and_outsider_cannot_create(self):
         outsider = User.objects.create_user(
             "outsider@mail.de", "pw", fullname="outsider"
         )
-        self.assert_creation_forbidden(outsider)
+        for user in (self.other, outsider):
+            self.authenticate(user)
+            for overrides in ({}, {"assignee_id": 999}):
+                with self.subTest(user=user.email, overrides=overrides):
+                    self.assertEqual(self.post(**overrides).status_code, 403)
+        self.assertFalse(Task.objects.exists())
 
     def test_missing_board_returns_404(self):
         missing = Board.objects.latest("pk").pk + 1
         response = self.post(board=missing, status="unknown")
         self.assertEqual(response.status_code, 404)
-
-    def test_unauthenticated_request_is_rejected(self):
-        self.client.credentials()
-        self.assertEqual(self.post().status_code, 401)

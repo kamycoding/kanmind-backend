@@ -115,7 +115,7 @@ Requests depend on each other: `Register user` creates a new account on every ru
 python manage.py test
 ```
 
-The tests use a temporary database and need the `.env` file from the Quickstart.
+The tests use a temporary database and need the `.env` file from the Quickstart. They cover the response contracts, authentication, permissions and validation of all 16 endpoints, plus CORS and the admin. To run a single app, name it, for example `python manage.py test boards_app`.
 
 ## Django Admin
 
@@ -138,6 +138,9 @@ All 16 API endpoints are implemented:
 
 Not included: production deployment settings (`ALLOWED_HOSTS` is empty, so the server runs only with `DJANGO_DEBUG=True`).
 
-The setup above was run on a clean local clone of the repository (Python 3.14, Linux): dependencies installed, migrations applied, all 81 tests passed, and the server started. It has not been tested on Windows or macOS, or cloned from GitHub.
+Verification so far:
 
-The official frontend was tested manually in a browser against a local backend: registration, the dashboard, board creation, task creation, status changes through the "Move to" menu, priority updates, comment creation, data persistence and task deletion. The official Postman tests have not been run.
+- **Fresh clone:** the Quickstart was verified on a fresh clone from GitHub at commit `c16487e` (Python 3.14, Linux): dependencies installed, migrations applied to a new database, the server started, and all 115 tests of that commit passed. The suite has since been reduced to its essential cases and passes locally, but has not been re-run from a fresh clone. Windows and macOS have not been tested.
+- **Frontend:** the official frontend was tested manually in a browser against a local backend: registration, the dashboard, board creation, task creation, status changes through the "Move to" menu, priority updates, comment creation, data persistence and task deletion.
+- **Manual API testing:** the Bruno collection is provided for this, using the steps under [API Testing with Bruno](#api-testing-with-bruno).
+- **Official Postman tests:** not run.

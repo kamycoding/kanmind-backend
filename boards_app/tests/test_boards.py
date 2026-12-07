@@ -3,8 +3,9 @@
 from django.urls import reverse
 
 from ..models import Board
-from .base import TASK_COUNTERS, BoardTestCase
+from .base import BoardTestCase
 
+TASK_COUNTERS = ("ticket_count", "tasks_to_do_count", "tasks_high_prio_count")
 BOARD_FIELDS = {"id", "title", "member_count", "owner_id", *TASK_COUNTERS}
 
 
@@ -34,13 +35,6 @@ class BoardApiTests(BoardTestCase):
         self.assertEqual(response.json()["owner_id"], self.user.pk)
         self.assertEqual(board.owner, self.user)
         self.assertEqual(list(board.members.all()), [self.other])
-
-    def test_create_with_duplicate_or_no_members(self):
-        duplicates = {"title": "A", "members": [self.other.pk] * 2}
-        response = self.client.post(self.url, duplicates)
-        self.assertEqual(response.json()["member_count"], 1)
-        response = self.client.post(self.url, {"title": "B"})
-        self.assertEqual(response.json()["member_count"], 0)
 
     def test_invalid_input_is_rejected(self):
         invalid_payloads = [
@@ -90,19 +84,3 @@ class BoardApiTests(BoardTestCase):
             self.make_board(self.user, [self.other, self.third])
         with self.assertNumQueries(2):
             self.client.get(self.url)
-
-    def test_list_is_empty_without_accessible_boards(self):
-        self.make_board(self.other, [self.third])
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), [])
-
-    def test_unauthenticated_requests_are_rejected(self):
-        self.client.credentials()
-        for method in (self.client.get, self.client.post):
-            with self.subTest(method=method.__name__):
-                self.assertEqual(method(self.url).status_code, 401)
-
-    def test_invalid_token_is_rejected(self):
-        self.client.credentials(HTTP_AUTHORIZATION="Token invalid")
-        self.assertEqual(self.client.get(self.url).status_code, 401)

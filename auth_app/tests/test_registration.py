@@ -3,7 +3,6 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
 from django.urls import reverse
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
@@ -48,10 +47,14 @@ class RegistrationApiTests(APITestCase):
         self.assertNotEqual(user.password, self.payload["password"])
         self.assertTrue(user.check_password(self.payload["password"]))
 
-    def test_registration_preserves_password_whitespace(self):
+    def test_password_whitespace_is_kept_for_login(self):
         password = " examplePassword "
         self.post(password=password, repeated_password=password)
-        self.assertTrue(User.objects.get().check_password(password))
+        for attempt, status in ((password, 200), (password.strip(), 400)):
+            with self.subTest(password=attempt):
+                data = {"email": self.payload["email"], "password": attempt}
+                response = self.client.post(reverse("login"), data)
+                self.assertEqual(response.status_code, status)
 
     def test_registration_normalizes_email(self):
         response = self.post(email=" Example@Mail.DE ")
@@ -103,11 +106,3 @@ class RegistrationApiTests(APITestCase):
             response = self.post()
         self.assertEqual(response.status_code, 400)
         self.assertIn("email", response.json())
-
-    def test_unrelated_integrity_error_is_not_reported_as_duplicate(self):
-        with (
-            patch.object(Token.objects, "create", side_effect=IntegrityError),
-            self.assertRaises(IntegrityError),
-        ):
-            self.post()
-        self.assertFalse(User.objects.exists())

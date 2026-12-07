@@ -1,7 +1,7 @@
 info:
   name: List boards
   type: http
-  seq: 1
+  seq: 2
 
 http:
   method: GET
@@ -17,7 +17,7 @@ runtime:
   scripts:
     - type: before-request
       code: |-
-        [["token", "Register user"]].forEach(function (pair) {
+        [["token", "Register user"], ["board_id", "Create board"]].forEach(function (pair) {
             if (!bru.getVar(pair[0])) {
                 throw new Error(
                     `Missing runtime variable "${pair[0]}". Run "${pair[1]}" first.`
@@ -31,7 +31,8 @@ runtime:
         });
         test("Every board matches the list contract", function () {
             const boards = res.getBody();
-            expect(boards).to.be.an("array");
+            expect(boards).to.be.an("array").and.not.be.empty;
+            expect(boards.map(function (board) { return board.id; })).to.include(bru.getVar("board_id"));
             boards.forEach(function (board) {
                 expect(board).to.have.all.keys(
                     "id", "title", "member_count", "ticket_count",

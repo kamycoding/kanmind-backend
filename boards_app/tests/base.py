@@ -9,7 +9,6 @@ from tasks_app.models import Task
 from ..models import Board
 
 User = get_user_model()
-TASK_COUNTERS = ("ticket_count", "tasks_to_do_count", "tasks_high_prio_count")
 
 
 class BoardTestCase(APITestCase):

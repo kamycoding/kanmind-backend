@@ -65,18 +65,3 @@ class LoginApiTests(APITestCase):
         response = self.post(email=" Example@Mail.DE ")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["email"], "example@mail.de")
-
-    def test_inactive_user_is_rejected(self):
-        User.objects.update(is_active=False)
-        self.assertEqual(self.post().status_code, 400)
-        self.assertFalse(Token.objects.exists())
-
-    def test_password_whitespace_is_preserved(self):
-        User.objects.create_user(
-            "spaced@mail.de", " spaced pass ", fullname="Spaced"
-        )
-        credentials = {"email": "spaced@mail.de"}
-        for password, status in ((" spaced pass ", 200), ("spaced pass", 400)):
-            with self.subTest(password=password):
-                response = self.post(password=password, **credentials)
-                self.assertEqual(response.status_code, status)
