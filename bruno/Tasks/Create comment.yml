@@ -1,0 +1,55 @@
+info:
+  name: Create comment
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/api/tasks/{{task_id}}/comments/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Token {{token}}
+  body:
+    type: json
+    data: |-
+      {
+        "content": "Looks good to me"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        [["token", "Register user"], ["task_id", "Create task"]].forEach(function (pair) {
+            if (!bru.getVar(pair[0])) {
+                throw new Error(
+                    `Missing runtime variable "${pair[0]}". Run "${pair[1]}" first.`
+                );
+            }
+        });
+    - type: after-response
+      code: |-
+        test("Returns HTTP 201", function () {
+            expect(res.getStatus(), "A 404 means task_id is stale (task already deleted): re-run \"Create task\".").to.equal(201);
+        });
+        test("Response matches the comment contract", function () {
+            const comment = res.getBody();
+            expect(comment).to.have.all.keys("id", "created_at", "author", "content");
+            expect(comment.author).to.be.a("string");
+            expect(comment.content).to.equal("Looks good to me");
+        });
+        if (res.getStatus() === 201) {
+            bru.setVar("comment_id", res.getBody().id);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

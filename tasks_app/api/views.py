@@ -1,11 +1,21 @@
 """API views for the tasks_app application."""
 
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
-from ..models import Task
-from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner
-from .serializers import TaskSerializer, TaskUpdateSerializer
+from ..models import Comment, Task
+from .permissions import (
+    IsCommentAuthor,
+    IsTaskBoardMember,
+    IsTaskCreatorOrBoardOwner,
+)
+from .serializers import (
+    CommentSerializer,
+    TaskSerializer,
+    TaskUpdateSerializer,
+)
 
 
 class TaskCreateView(generics.CreateAPIView):
@@ -27,10 +37,12 @@ class TaskListView(generics.ListAPIView):
     user_field = None
 
     def get_queryset(self):
-        """Return the user's tasks with their assignee and reviewer."""
-        return Task.objects.filter(
-            **{self.user_field: self.request.user}
-        ).select_related("assignee", "reviewer")
+        """Return the user's tasks with assignments and comment counts."""
+        return (
+            Task.objects.filter(**{self.user_field: self.request.user})
+            .select_related("assignee", "reviewer")
+            .annotate(comments_count=Count("comments"))
+        )
 
 
 class TaskDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
@@ -48,3 +60,36 @@ class TaskDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
             IsTaskCreatorOrBoardOwner if is_delete else IsTaskBoardMember
         )
         return [*super().get_permissions(), task_permission()]
+
+
+class TaskCommentListCreateView(generics.ListCreateAPIView):
+    """List or create the comments of a task on the user's board."""
+
+    serializer_class = CommentSerializer
+    permission_classes = [IsAuthenticated, IsTaskBoardMember]
+
+    def initial(self, request, *args, **kwargs):
+        """Load the URL's task and check board membership before handling."""
+        super().initial(request, *args, **kwargs)
+        self.task = get_object_or_404(
+            Task.objects.select_related("board"), pk=self.kwargs["task_id"]
+        )
+        self.check_object_permissions(request, self.task)
+
+    def get_queryset(self):
+        """Return the task's comments in chronological order."""
+        return self.task.comments.select_related("author")
+
+    def perform_create(self, serializer):
+        """Attach the comment to the URL's task and the requesting user."""
+        serializer.save(task=self.task, author=self.request.user)
+
+
+class TaskCommentDeleteView(generics.DestroyAPIView):
+    """Delete a comment of the URL's task written by the user."""
+
+    permission_classes = [IsAuthenticated, IsCommentAuthor]
+
+    def get_queryset(self):
+        """Return only the comments that belong to the URL's task."""
+        return Comment.objects.filter(task_id=self.kwargs["task_id"])

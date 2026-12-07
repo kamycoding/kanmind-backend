@@ -2,7 +2,14 @@
 
 from django.contrib import admin
 
-from .models import Task
+from .models import Comment, Task
+
+
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
+    """Admin for comments."""
+
+    list_display = ("task", "author", "created_at")
 
 
 @admin.register(Task)

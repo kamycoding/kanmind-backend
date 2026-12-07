@@ -1,6 +1,6 @@
 """API views for the boards_app application."""
 
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
@@ -43,7 +43,10 @@ class BoardDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Board.objects.select_related("owner").prefetch_related(
         "members",
         Prefetch(
-            "tasks", Task.objects.select_related("assignee", "reviewer")
+            "tasks",
+            Task.objects.select_related("assignee", "reviewer").annotate(
+                comments_count=Count("comments")
+            ),
         ),
     )
     serializer_class = BoardDetailSerializer

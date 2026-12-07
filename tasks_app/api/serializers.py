@@ -7,7 +7,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from auth_app.api.serializers import UserSerializer
 from boards_app.models import Board
 
-from ..models import Task
+from ..models import Comment, Task
 
 User = get_user_model()
 
@@ -42,7 +42,7 @@ class TaskSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
-    comments_count = serializers.SerializerMethodField()
+    comments_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Task
@@ -61,9 +61,11 @@ class TaskSerializer(serializers.ModelSerializer):
             "comments_count",
         )
 
-    def get_comments_count(self, task):
-        """Return 0 until Comment exists; replace with a real count."""
-        return 0
+    def create(self, validated_data):
+        """Create the task, which has no comments yet."""
+        task = super().create(validated_data)
+        task.comments_count = 0
+        return task
 
     def validate_board(self, board):
         """Allow only members of the board to create tasks on it."""
@@ -101,3 +103,13 @@ class TaskUpdateSerializer(TaskSerializer):
             for f in TaskSerializer.Meta.fields
             if f not in ("board", "comments_count")
         )
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    """Validate comment content and expose the author's full name."""
+
+    author = serializers.CharField(source="author.fullname", read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ("id", "created_at", "author", "content")

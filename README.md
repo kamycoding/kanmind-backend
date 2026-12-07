@@ -89,7 +89,7 @@ The collection is in [bruno/](bruno/). With the server running:
 2. Select the `Development` environment (`base_url` is `http://127.0.0.1:8000`).
 3. Run the folders in this order: `Authentication`, `Boards`, `Tasks`, `Cleanup`.
 
-Requests depend on each other: `Register user` creates a new account on every run and stores `email`, `token` and `user_id`; `Create board` stores `board_id`; `Create task` stores `task_id`. A request that is run before the one it depends on fails with a message naming the missing request. `Cleanup` first deletes the task and then the board created during the run, so run it last.
+Requests depend on each other: `Register user` creates a new account on every run and stores `email`, `token` and `user_id`; `Create board` stores `board_id`; `Create task` stores `task_id`; `Create comment` stores `comment_id`. A request that is run before the one it depends on fails with a message naming the missing request. `Cleanup` deletes the comment, then the task, then the board created during the run, so run it last.
 
 ## Automated Tests
 
@@ -107,7 +107,7 @@ Create a superuser (the prompts ask for email, full name and password):
 python manage.py createsuperuser
 ```
 
-Then sign in at `http://127.0.0.1:8000/admin/` with the email and password. Users, boards and tasks are registered in the admin.
+Then sign in at `http://127.0.0.1:8000/admin/` with the email and password. Users, boards, tasks and comments are registered in the admin.
 
 ## Development Status
 
@@ -116,10 +116,10 @@ Work in progress. Implemented:
 - Registration, login and email lookup
 - Boards: list, create, retrieve, update, delete
 - Tasks: create, list assigned to me, list reviewing, update, delete
+- Comments: list, create, delete
 
 Not implemented yet:
 
-- Comment endpoints (tasks only report `comments_count`)
 - CORS configuration (`django-cors-headers` is installed but not yet enabled), so browser-based frontend integration is untested
 - Production deployment settings (`ALLOWED_HOSTS` is empty)
 

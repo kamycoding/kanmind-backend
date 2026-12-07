@@ -1,0 +1,41 @@
+info:
+  name: Delete comment
+  type: http
+  seq: 1
+
+http:
+  method: DELETE
+  url: "{{base_url}}/api/tasks/{{task_id}}/comments/{{comment_id}}/"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: Token {{token}}
+  auth: none
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        [["token", "Register user"], ["task_id", "Create task"], ["comment_id", "Create comment"]].forEach(function (pair) {
+            if (!bru.getVar(pair[0])) {
+                throw new Error(
+                    `Missing runtime variable "${pair[0]}". Run "${pair[1]}" first.`
+                );
+            }
+        });
+    - type: after-response
+      code: |-
+        test("Returns HTTP 204", function () {
+            expect(res.getStatus(), "A 404 means comment_id is stale (comment already deleted): re-run \"Create comment\".").to.equal(204);
+        });
+        test("Response has no body", function () {
+            expect(res.getBody()).to.be.oneOf([undefined, null, ""]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
