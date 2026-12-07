@@ -68,7 +68,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
         try:
             validate_password(attrs["password"], candidate)
         except DjangoValidationError as error:
-            raise serializers.ValidationError({"password": error.messages})
+            raise serializers.ValidationError(
+                {"password": error.messages}
+            ) from error
         return attrs
 
     def create(self, validated_data):
@@ -82,7 +84,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
                 raise
             raise serializers.ValidationError(
                 {"email": DUPLICATE_EMAIL_MESSAGE}
-            )
+            ) from None
         return user
 
     def to_representation(self, instance):
@@ -106,9 +108,3 @@ class LoginSerializer(serializers.Serializer):
         if user is None:
             raise serializers.ValidationError(INVALID_CREDENTIALS_MESSAGE)
         return {"user": user}
-
-    def to_representation(self, instance):
-        """Return the login response payload, reusing an existing token."""
-        user = instance["user"]
-        token, _ = Token.objects.get_or_create(user=user)
-        return auth_payload(user, token)

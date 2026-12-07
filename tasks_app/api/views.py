@@ -1,7 +1,6 @@
 """API views for the tasks_app application."""
 
 from django.db.models import Count
-from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
@@ -19,7 +18,7 @@ from .serializers import (
 
 
 class TaskCreateView(generics.CreateAPIView):
-    """Create a task created by the requesting user."""
+    """Create a task with the requesting user as its creator."""
 
     serializer_class = TaskSerializer
     permission_classes = [IsAuthenticated]
@@ -37,9 +36,10 @@ class TaskListView(generics.ListAPIView):
     user_field = None
 
     def get_queryset(self):
-        """Return the user's tasks with assignments and comment counts."""
+        """Return the user's tasks on their boards, with comment counts."""
+        user = self.request.user
         return (
-            Task.objects.filter(**{self.user_field: self.request.user})
+            Task.objects.filter(**{self.user_field: user}, board__members=user)
             .select_related("assignee", "reviewer")
             .annotate(comments_count=Count("comments"))
         )
@@ -71,7 +71,7 @@ class TaskCommentListCreateView(generics.ListCreateAPIView):
     def initial(self, request, *args, **kwargs):
         """Load the URL's task and check board membership before handling."""
         super().initial(request, *args, **kwargs)
-        self.task = get_object_or_404(
+        self.task = generics.get_object_or_404(
             Task.objects.select_related("board"), pk=self.kwargs["task_id"]
         )
         self.check_object_permissions(request, self.task)

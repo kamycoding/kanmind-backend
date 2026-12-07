@@ -1,6 +1,6 @@
 # KanMind Backend
 
-A REST API for a Kanban-style task management application, built with Django and Django REST Framework. It provides email-based registration and login, token authentication, boards with members, and tasks with assignees and reviewers.
+A REST API for a Kanban-style task management application, built with Django and Django REST Framework. It provides email-based registration and login, token authentication, boards with members, tasks with assignees and reviewers, and task comments.
 
 Developed as a backend course project at Developer Akademie. The matching frontend is in the [official KanMind frontend repository](https://github.com/Developer-Akademie-Backendkurs/project.KanMind).
 
@@ -129,17 +129,15 @@ Then sign in at `http://127.0.0.1:8000/admin/` with the email and password. User
 
 ## Development Status
 
-Work in progress. Implemented:
+All 16 API endpoints are implemented:
 
 - Registration, login and email lookup
 - Boards: list, create, retrieve, update, delete
 - Tasks: create, list assigned to me, list reviewing, update, delete
 - Comments: list, create, delete
 
-Not implemented yet:
-
-- Production deployment settings (`ALLOWED_HOSTS` is empty)
+Not included: production deployment settings (`ALLOWED_HOSTS` is empty, so the server runs only with `DJANGO_DEBUG=True`).
 
 The setup above was run on a clean local clone of the repository (Python 3.14, Linux): dependencies installed, migrations applied, all 81 tests passed, and the server started. It has not been tested on Windows or macOS, or cloned from GitHub.
 
-Frontend integration was checked in headless Chrome: a test page served from `http://127.0.0.1:5500` loaded the frontend's own `shared/js/api.js` and called every endpoint the frontend uses against a local backend. The frontend pages themselves have not been clicked through in a browser.
+The official frontend was tested manually in a browser against a local backend: registration, the dashboard, board creation, task creation, status changes through the "Move to" menu, priority updates, comment creation, data persistence and task deletion. The official Postman tests have not been run.

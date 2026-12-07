@@ -8,6 +8,8 @@ from django.db.models.functions import Lower
 
 
 class UserManager(BaseUserManager):
+    """Create users and superusers identified by their email."""
+
     use_in_migrations = True
 
     def _create_user(self, email, password, **extra_fields):

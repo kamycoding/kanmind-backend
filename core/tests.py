@@ -3,7 +3,7 @@
 from django.test import override_settings
 from django.urls import reverse
 
-from boards_app.tests import BoardTestCase
+from boards_app.tests.base import BoardTestCase
 
 FRONTEND = "http://127.0.0.1:5500"
 

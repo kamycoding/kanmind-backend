@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from rest_framework import generics, serializers
+from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -12,6 +13,7 @@ from .serializers import (
     LoginSerializer,
     RegistrationSerializer,
     UserSerializer,
+    auth_payload,
 )
 
 User = get_user_model()
@@ -33,10 +35,12 @@ class LoginView(generics.GenericAPIView):
     permission_classes = [AllowAny]
 
     def post(self, request: Request) -> Response:
-        """Validate the credentials and return the token payload."""
+        """Validate the credentials and return the user's existing token."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(serializer.data)
+        user = serializer.validated_data["user"]
+        token, _ = Token.objects.get_or_create(user=user)
+        return Response(auth_payload(user, token))
 
 
 class EmailCheckView(generics.RetrieveAPIView):
@@ -53,5 +57,9 @@ class EmailCheckView(generics.RetrieveAPIView):
         try:
             validate_email(email)
         except DjangoValidationError as exc:
-            raise serializers.ValidationError({"email": "Invalid email."}) from exc
-        return generics.get_object_or_404(self.get_queryset(), email__iexact=email)
+            raise serializers.ValidationError(
+                {"email": "Invalid email."}
+            ) from exc
+        return generics.get_object_or_404(
+            self.get_queryset(), email__iexact=email
+        )

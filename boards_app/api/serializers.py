@@ -33,10 +33,8 @@ class BoardSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        """Create the board and its members in one transaction."""
-        members = validated_data.pop("members", [])
-        board = Board.objects.create(**validated_data)
-        board.members.set(members)
+        """Create the board with its members and return it with counters."""
+        board = super().create(validated_data)
         return Board.objects.with_counts().get(pk=board.pk)
 
 
