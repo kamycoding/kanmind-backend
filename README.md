@@ -68,6 +68,7 @@ Settings are read from `.env` in the repository root. Without `DJANGO_SECRET_KEY
 |---|---|---|
 | `DJANGO_SECRET_KEY` | yes | Django secret key. Keep it private. |
 | `DJANGO_DEBUG` | no | `True` enables debug mode. Anything else, or unset, means `False`. |
+| `DJANGO_CORS_ALLOWED_ORIGINS` | no | Comma-separated browser origins allowed to call the API. Unset means `http://127.0.0.1:5500,http://localhost:5500` (VS Code Live Server). |
 
 The database is SQLite (`db.sqlite3` in the repository root). `.env` and `db.sqlite3` are not version-controlled.
 
@@ -80,6 +81,23 @@ Authorization: Token <your-token>
 ```
 
 Requests without a valid token receive `401`.
+
+## Frontend
+
+The [official KanMind frontend](https://github.com/Developer-Akademie-Backendkurs/project.KanMind) is plain HTML and JavaScript. It calls the API at `http://127.0.0.1:8000/api/` (`API_BASE_URL` in `shared/js/config.js`) and sends the token as `Authorization: Token <token>`.
+
+1. Start the backend as in the Quickstart (`python manage.py runserver`, which serves `127.0.0.1:8000`).
+2. Open the frontend folder in VS Code and run `index.html` with **Open with Live Server**. Live Server serves it at `http://127.0.0.1:5500` by default.
+
+The browser only accepts API responses for origins listed in `DJANGO_CORS_ALLOWED_ORIGINS`. If Live Server uses another host or port, add that origin, for example `DJANGO_CORS_ALLOWED_ORIGINS=http://127.0.0.1:5500,http://127.0.0.1:5501`, and restart the backend. Any origin not listed is rejected; there is no allow-all setting.
+
+Only board members can create, edit and comment on tasks. The board owner is not added automatically, so add your own email as a member when you create a board.
+
+The frontend's guest login uses `kevin@kovacsi.de` with password `asdasdasd`. That account does not exist by default; to use guest login, create it:
+
+```bash
+python manage.py shell -c "from auth_app.models import User; User.objects.create_user('kevin@kovacsi.de', 'asdasdasd', fullname='Kevin Kovacsi')"
+```
 
 ## API Testing with Bruno
 
@@ -120,7 +138,8 @@ Work in progress. Implemented:
 
 Not implemented yet:
 
-- CORS configuration (`django-cors-headers` is installed but not yet enabled), so browser-based frontend integration is untested
 - Production deployment settings (`ALLOWED_HOSTS` is empty)
 
 The setup above was run on a clean local clone of the repository (Python 3.14, Linux): dependencies installed, migrations applied, all 81 tests passed, and the server started. It has not been tested on Windows or macOS, or cloned from GitHub.
+
+Frontend integration was checked in headless Chrome: a test page served from `http://127.0.0.1:5500` loaded the frontend's own `shared/js/api.js` and called every endpoint the frontend uses against a local backend. The frontend pages themselves have not been clicked through in a browser.
