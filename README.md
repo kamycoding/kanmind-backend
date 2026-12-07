@@ -91,7 +91,11 @@ The [official KanMind frontend](https://github.com/Developer-Akademie-Backendkur
 
 The browser only accepts API responses for origins listed in `DJANGO_CORS_ALLOWED_ORIGINS`. If Live Server uses another host or port, add that origin, for example `DJANGO_CORS_ALLOWED_ORIGINS=http://127.0.0.1:5500,http://127.0.0.1:5501`, and restart the backend. Any origin not listed is rejected; there is no allow-all setting.
 
-Only board members can create, edit and comment on tasks. The board owner is not added automatically, so add your own email as a member when you create a board.
+Board membership rules:
+
+- Only board members can create, edit and comment on tasks. The board owner is not added automatically, so add your own email as a member when you create a board.
+- Removing a member keeps their task assignments, but hides those tasks from their "assigned to me" and "reviewing" lists until they rejoin the board.
+- A task whose assignee or reviewer is no longer a member cannot be updated until that assignment is cleared or replaced with a current member.
 
 The frontend's guest login uses `kevin@kovacsi.de` with password `asdasdasd`. That account does not exist by default; to use guest login, create it:
 
@@ -138,9 +142,9 @@ All 16 API endpoints are implemented:
 
 Not included: production deployment settings (`ALLOWED_HOSTS` is empty, so the server runs only with `DJANGO_DEBUG=True`).
 
-Verification so far:
+Verification (commit `cc699a7`, Python 3.14, Linux):
 
-- **Fresh clone:** the Quickstart was verified on a fresh clone from GitHub at commit `c16487e` (Python 3.14, Linux): dependencies installed, migrations applied to a new database, the server started, and all 115 tests of that commit passed. The suite has since been reduced to its essential cases and passes locally, but has not been re-run from a fresh clone. Windows and macOS have not been tested.
-- **Frontend:** the official frontend was tested manually in a browser against a local backend: registration, the dashboard, board creation, task creation, status changes through the "Move to" menu, priority updates, comment creation, data persistence and task deletion.
-- **Manual API testing:** the Bruno collection is provided for this, using the steps under [API Testing with Bruno](#api-testing-with-bruno).
-- **Official Postman tests:** not run.
+- **Fresh clone:** cloned from GitHub and set up exactly as in the Quickstart, with a new virtual environment, secret key and database. All Django tests passed, and the API and Django Admin responded. Windows and macOS have not been tested.
+- **Frontend:** the official frontend was driven in Chrome with two users (board owner and member): registration, login, boards, tasks in all four columns, both dashboard lists, "Move to", priority updates, comments, removing and re-adding a member, and deleting comments, tasks and the board.
+- **Bruno:** all 16 requests and their test scripts passed with the Bruno CLI against a fresh database.
+- **Official Developer Akademie Postman tests:** not run.
