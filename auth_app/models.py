@@ -8,8 +8,6 @@ from django.db.models.functions import Lower
 
 
 class UserManager(BaseUserManager):
-    """Manager for a User model that authenticates with email."""
-
     use_in_migrations = True
 
     def _create_user(self, email, password, **extra_fields):
